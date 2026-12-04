@@ -41,10 +41,11 @@ if [ "${bset}" = "smtlib_qf_fp" ] || [ "${bset}" = "smtlib_qf_fp_600" ]; then
       jfs \
       coral \
       xsat \
-      gosat
+      gosat \
+      stagesat
     )
 #  LEGEND_NAMES='["Z3", "CVC5", "MathSAT5", "Bitwuzla", "COLIBRI", "JFS", "CORAL", "XSat", "goSAT"]'
-#  LEGEND_NAMES='["Z3"]'
+#  LEGEND_NAMES='["StageSAT"]'
 elif [ "${bset}" = "program_qf_fp" ] || [ "${bset}" = "program_qf_fp_600" ]; then
   OTHER_NAMES=( \
       z3 \

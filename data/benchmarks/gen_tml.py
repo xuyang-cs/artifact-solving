@@ -16,10 +16,10 @@ def dict_representer(dumper, data):
 MyDumper.add_representer(dict, dict_representer)
 
 # BVFP_sat目录
-input_dir = "/data/benchmarks/bvfp_sat"
+input_dir = "/home/aaa/artifact-solving/data/benchmarks/bvfp_sat"
 
 # 输出文件
-output_file = "/data/benchmarks/bvfp_sat/BVFP_sat.yml"
+output_file = "/home/aaa/artifact-solving/data/benchmarks/bvfp_sat/bvfp_sat.yml"
 
 
 results = []

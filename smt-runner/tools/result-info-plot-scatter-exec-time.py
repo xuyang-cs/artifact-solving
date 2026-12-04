@@ -64,7 +64,7 @@ def main(args):
     )
     parser.add_argument('--title',
         # default="{num_keys} benchmarks, {num_both} jointly SAT, average speedup is {speedup}"
-        default = "{speedup}X speedup"
+        default = "{speedup}x speedup"
     )
     parser.add_argument("--xlabel",
         type=str,

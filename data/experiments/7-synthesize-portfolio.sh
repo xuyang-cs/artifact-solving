@@ -23,9 +23,13 @@ TOOL_OPTS=( \
 #echo "111111111111111111111111"
 #OTHER_SOLVERS=(mathsat5)
 #OTHER_SOLVERS=(z3 cvc5 mathsat5 bitwuzla colibri jfs gosat)
-OTHER_SOLVERS=(colibri jfs coral xsat gosat optsat)
-JFS_SOLVER="bitwuzla"
-bsets=(smtlib_qf_fp program_qf_fp)
+OTHER_SOLVERS=(colibri jfs coral xsat gosat stagesat optsat)
+#OTHER_SOLVERS=(jfs coral stagesat)
+#JFS_SOLVER="bitwuzla"
+JFS_SOLVER="cvc5"
+#bsets=(smtlib_qf_fp)
+#bsets=(smtlib_qf_fp_600)
+bsets=(smtlib_qf_fp smtlib_qf_fp_600)
 #bset="smtlib_qf_fp_600"
 #bset="program_qf_fp_600"
 #bset="program_qf_fp_600"

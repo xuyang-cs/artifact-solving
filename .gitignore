@@ -12,6 +12,7 @@ data/benchmarks/program_qf_fp/
 data/benchmarks/smtlib_qf_fp/
 data/benchmarks/smtlib_qf_nia/
 data/benchmarks/smtlib_qf_nra/
+data/benchmarks/
 #data/benchmarks/QF_NIA_SAT.rar
 #data/benchmarks/QF_NRA_SAT.rar
 
