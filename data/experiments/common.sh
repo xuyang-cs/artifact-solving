@@ -13,27 +13,27 @@ solvers=( \
   bitwuzla \
   colibri \
   jfs \
-#  ol1v3r \
-#  coral \
-#  xsat \
+##  ol1v3r \
+  coral \
+  xsat \
   gosat \
-#  stagesat \
+  stagesat \
   optsat \
-#  optsat_soeacov \
-#  optsat_soeadis \
-#  optsat_nsga2 \
-#  optsat_no_preprocess \
+  optsat_soeacov \
+  optsat_soeadis \
+  optsat_nsga2 \
+  optsat_no_preprocess \
 ##  optsatBitwuzla
 )
 
 # Benchmark sets to use.
 # See `get_invocation_info()` for valid benchmark sets.
 #bsets=(smtlib_qf_fp program_qf_fp smtlib_qf_fp_600 program_qf_fp_600)
-#bsets=(program_qf_fp)
+#bsets=(program_qf_fp program_qf_fp_600)
 #bsets=(program_qf_fp_600)
-bsets=(bvfp_sat)
-#bsets=(bvfp_sat_600)
-#bsets=(smtlib_qf_fp smtlib_qf_fp_600)
+#bsets=(smtlib_qf_fp)
+#bsets=(smtlib_qf_fp_600)
+bsets=(smtlib_qf_fp smtlib_qf_fp_600)
 
 # List of runs to perform.
 # It is assumed that the list is a list of integers.
