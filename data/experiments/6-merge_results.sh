@@ -8,7 +8,7 @@ set -o pipefail
 
 SCRIPT_DIR="$( cd ${BASH_SOURCE[0]%/*} ; echo $PWD )"
 
-source ${SCRIPT_DIR}/common.sh
+source ${SCRIPT_DIR}/common1.sh
 
 TEST=""
 
