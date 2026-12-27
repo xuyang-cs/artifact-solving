@@ -1,26 +1,36 @@
 *.log
 *.out
 
-# *tar.gz,*rar
-QF_NIA_SAT.rar
-QF_NRA_SAT.rar
-#program_qf_fp.tar.gz
-#smtlib_qf_fp.tar.gz
+# *tar.gz
+*rar
+*.zip
+#QF_NIA_SAT.rar
+#QF_NRA_SAT.rar
+
 
 # benchmarks
 data/benchmarks/program_qf_fp/
 data/benchmarks/smtlib_qf_fp/
 data/benchmarks/smtlib_qf_nia/
 data/benchmarks/smtlib_qf_nra/
-data/benchmarks/QF_BVFP/
+data/benchmarks/BVFP_normal_23/
+data/benchmarks/bvfp_sat/
+data/benchmarks/BVFP_sat_23/
+data/benchmarks/BVFP_normal_23/
+data/benchmarks/FP_normal_23/
+data/benchmarks/FP_sat_23/
+data/benchmarks/QF_BVFP_23/
+data/benchmarks/QF_BVFP_25/
+data/benchmarks/QF_FP_23/
 data/benchmarks/BVFP_normal/
 data/benchmarks/BVFP_notrival/
 data/benchmarks/smtlib_qf_fp (copy)/
 data/benchmarks/bvfp_no.py
 data/benchmarks/bvfp_normal.py
 data/benchmarks/bvfp_sat.py
-#data/benchmarks/QF_NIA_SAT.rar
-#data/benchmarks/QF_NRA_SAT.rar
+data/benchmarks/BVFP_sat.tar.gz
+data/benchmarks/bvfp_sat_23.tar.gz
+data/benchmarks/gen_tml.py
 
 # dic
 .idea
@@ -54,3 +64,6 @@ jfs_perf_describe.sh
 jfs_perf_plot_quantile.sh
 solver_cmp_plot_histogram.sh
 solver_cmp_plot_quantile_apk.sh
+
+
+result-info-plot-scatter-exec-time-old-1.0.py

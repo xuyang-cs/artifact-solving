@@ -3,7 +3,8 @@
 # This file is covered by the license in LICENSE.txt
 # vim: set sw=4 ts=4 softtabstop=4 expandtab:
 """
-Read two result info files and generate a scatter plot of execution time
+Plot execution times only for the SAT intersection (Both) of two result files.
+The title shows the geometric mean of baseline/QSF time ratios over Both.
 """
 from load_smtrunner import add_smtrunner_to_module_search_path
 add_smtrunner_to_module_search_path()
@@ -17,11 +18,9 @@ import json
 import logging
 import math
 import os
-import pprint
 import random
 import re
 import sys
-import yaml
 
 # set minor ticks on y-axis
 from matplotlib.ticker import LogLocator
@@ -33,6 +32,45 @@ def strip(prefix, path):
         return path
     if path.startswith(prefix):
         return path[len(prefix):]
+
+
+TIMEOUT_TAGS = {'timeout', 'soft_timeout'}
+# Two-sided normal approximation, 99.9% confidence.
+Z_999 = 3.2905267314919255
+
+
+def timing_bounds(ri, timeout):
+    """Return (lower, mean, upper) from the same ten runs used for speedup."""
+    tags = ri['event_tag']
+    if not isinstance(tags, list) or len(tags) != 10:
+        raise ValueError("Expected 10 event tags for {}".format(ri['benchmark']))
+    # Match analysis.py: use one clock for the entire instance.
+    times = ri.get('dsoes_wallclock_time')
+    if times is None or None in times:
+        times = ri['wallclock_time']
+    if len(times) != len(tags):
+        raise ValueError("Mismatched run counts for {}".format(ri['benchmark']))
+    values = []
+    for tag, elapsed in zip(tags, times):
+        if tag in TIMEOUT_TAGS:
+            elapsed = timeout
+        if elapsed is None or not math.isfinite(elapsed) or elapsed < 0:
+            raise ValueError("Invalid time for {}".format(ri['benchmark']))
+        values.append(elapsed)
+    # A confidence bound crossing the timeout must not change the mean.
+    return analysis.get_arithmetic_mean_and_confidence_intervals(values, Z_999)
+
+
+def geometric_speedup(qsf_means, baseline_means):
+    """Weight each paired instance equally on the log scale."""
+    if not qsf_means or len(qsf_means) != len(baseline_means):
+        raise ValueError("Speedup requires nonempty, paired Both times")
+    # Subtract logs to avoid overflow or underflow in products of ratios.
+    log_sum = math.fsum(
+        math.log(y) - math.log(x)
+        for x, y in zip(qsf_means, baseline_means)
+    )
+    return math.exp(log_sum / len(qsf_means))
 
 
 def main(args):
@@ -47,9 +85,9 @@ def main(args):
     parser.add_argument('--base', type=str, default="")
     parser.add_argument('--point-size', type=float, default=5, dest='point_size')
     parser.add_argument('--title-switch', dest="title_switch", default=False, action='store_true')
-    parser.add_argument('--title-font-size', dest='title_font_size', default=16, type=int)
-    parser.add_argument('--label-font-size', dest='label_font_size', default=14, type=int)
-    parser.add_argument('--tick-font-size', dest='tick_font_size', default=12, type=int)
+    parser.add_argument('--title-font-size', dest='title_font_size', default=14, type=int)
+    parser.add_argument('--label-font-size', dest='label_font_size', default=12, type=int)
+    parser.add_argument('--tick-font-size', dest='tick_font_size', default=10, type=int)
     parser.add_argument('--annotate-font-size', dest='annotate_font_size', default=20, type=int)
     parser.add_argument('--annotate-size', dest='annotate_size', default=30, type=int)
     parser.add_argument('--allow-merge-failures',
@@ -63,9 +101,8 @@ def main(args):
         dest='max_exec_time',
     )
     parser.add_argument('--title',
-        # default="{num_keys} benchmarks, {num_both} jointly SAT, average speedup is {speedup}"
-        # default = "{speedup}X speedup"
-        default = "{speedup}倍加速"
+        default="{speedup:.2f}x speedup",
+        help="Title template. {speedup} is the geometric mean of per-instance speedups."
     )
     parser.add_argument("--xlabel",
         type=str,
@@ -120,7 +157,7 @@ def main(args):
     DriverUtil.handleLoggerArgs(pargs, parser)
     _logger = logging.getLogger(__name__)
 
-    if pargs.max_exec_time is None:
+    if not pargs.max_exec_time or not math.isfinite(pargs.max_exec_time) or pargs.max_exec_time < 0:
         _logger.error('--max-exec-time must be specified')
         return 1
 
@@ -174,64 +211,34 @@ def main(args):
     x_lt_y_keys = set()
     x_eq_y_keys = set()
     x_eq_y_and_is_timeout_keys = set()
-    # cnt = 0
     for key, raw_result_info_list in sorted(key_to_results_infos.items(), key=lambda kv:kv[0]):
         _logger.info('Ranking on "{}" : '.format(key))
-        indices_to_use = []
-        # Compute indices to use
-        modified_raw_result_info_list = [ ]
-        # Handle "unknown"
-        # Only compare results that gave sat/unsat
-        for index, ri in enumerate(raw_result_info_list):
-            if isinstance(ri['event_tag'], str):
-                # single result
-                event_tag = ri['event_tag']
-            else:
-                assert isinstance(ri['event_tag'], list)
-                event_tag, _ = event_analysis.merge_aggregate_events(
-                    ri['event_tag'])
-
-            # Event must be sat or timeout
-            _logger.info('index {} is {}'.format(index, event_tag))
-            if event_tag not in { 'sat', 'timeout', 'soft_timeout'}:
-                # Skip this. We can't do a meaningful comparison here
+        if len(raw_result_info_list) != 2 or any(ri is None for ri in raw_result_info_list):
+            if pargs.allow_merge_failures:
+                _logger.warning("Skipping unpaired benchmark %s", key)
                 continue
-            indices_to_use.append(index)
-            # Normalise timeouts to have fixed values for the time.
-            if event_tag in {'timeout', 'soft_timeout'}:
-                modified_ri = analysis.get_result_with_modified_time(
-                    ri,
-                    pargs.max_exec_time)
-                _logger.debug('modified_ri: {}'.format(
-                    pprint.pformat(modified_ri)))
-                _logger.debug(
-                    'Treating index {} for {} due to unknown as having max-time'.format(
-                        index,
-                        key))
-                modified_raw_result_info_list.append(modified_ri)
-            else:
-                modified_raw_result_info_list.append(ri)
-        _logger.debug('used indices_to_use: {}'.format(indices_to_use))
+            raise ValueError("Missing result for {}".format(key))
 
-        if len(indices_to_use) != 2:
-            # Skip this one. One of the result infos can't be compared
-            # against.
+        merged_tags = []
+        for ri in raw_result_info_list:
+            tags = ri['event_tag']
+            if not isinstance(tags, list) or len(tags) != 10:
+                raise ValueError("Expected 10 runs for {}".format(key))
+            tag, _ = event_analysis.merge_aggregate_events(tags)
+            merged_tags.append(tag)
+
+        # Use Table 2's Both set for the points, win counts and speedup.
+        if merged_tags != ['sat', 'sat']:
             continue
 
-        assert len(indices_to_use) == 2
-        # Get execution times
-        index_to_execution_time_bounds = analysis.get_index_to_execution_time_bounds(
-            modified_raw_result_info_list,
-            indices_to_use,
-            pargs.max_exec_time,
-            analysis.get_arithmetic_mean_and_99_confidence_intervals,
-            ['dsoes_wallclock', 'wallclock'])
-        assert isinstance(index_to_execution_time_bounds, list)
-        # index_to_execution_time_bounds is a list of tuples  (lower_bound, mean, upper_bound)   99.9% confidence interval
-        x_scatter_point_bounds = index_to_execution_time_bounds[0]
-        y_scatter_point_bounds = index_to_execution_time_bounds[1]
-        x_scatter_point = x_scatter_point_bounds[1] # mean
-        y_scatter_point = y_scatter_point_bounds[1] # mean
+        qsf, baseline = raw_result_info_list
+        x_scatter_point_bounds = timing_bounds(qsf, pargs.max_exec_time)
+        y_scatter_point_bounds = timing_bounds(baseline, pargs.max_exec_time)
+        x_scatter_point = x_scatter_point_bounds[1]
+        y_scatter_point = y_scatter_point_bounds[1]
+        if x_scatter_point <= 0 or y_scatter_point <= 0:
+            raise ValueError("Geometric speedup requires positive mean times for {}".format(key))
+
         x_scatter_lower_error = x_scatter_point_bounds[1] - x_scatter_point_bounds[0]
         assert x_scatter_lower_error >= 0
         x_scatter_higher_error = x_scatter_point_bounds[2] - x_scatter_point_bounds[1]
@@ -241,8 +248,6 @@ def main(args):
         y_scatter_higher_error = y_scatter_point_bounds[2] - y_scatter_point_bounds[1]
         assert y_scatter_higher_error >= 0
 
-        # print(cnt)
-        # cnt += 1
         x_scatter_points.append(x_scatter_point)
         y_scatter_points.append(y_scatter_point)
         # Error bar points
@@ -255,11 +260,8 @@ def main(args):
 
         # LEGACY: Now do some counting
         if x_scatter_point == y_scatter_point:
-            if x_scatter_point == pargs.max_exec_time:
-                assert x_scatter_lower_error == 0
-                assert x_scatter_higher_error == 0
-                assert y_scatter_lower_error == 0
-                assert y_scatter_higher_error == 0
+            if all(tag in TIMEOUT_TAGS for ri in raw_result_info_list for tag in ri['event_tag']):
+                x_eq_y_and_is_timeout_keys.add(key)
                 count_dual_timeout += 1
             else:
                 _logger.info('Found count_x_eq_y_not_dt: x: {}, key: {}'.format(
@@ -276,11 +278,6 @@ def main(args):
         if analysis.bounds_overlap(x_scatter_point_bounds, y_scatter_point_bounds):
             # Bounds overlap, we can't compare the execution times in a meaningful way
             bounds_incomparable_keys.add(key)
-            # However if both are timeouts we can note this
-            if x_scatter_point == pargs.max_exec_time:
-                x_eq_y_and_is_timeout_keys.add(key)
-            # else:
-            #     print(x_scatter_points, y_scatter_points)
         else:
             # Compare the means
             if x_scatter_point > y_scatter_point and abs(x_scatter_point - y_scatter_point) > pargs.require_time_abs_diff:
@@ -305,39 +302,18 @@ def main(args):
     print("# incomparable: {}".format(len(bounds_incomparable_keys)))
     print("# of x = y and is timeout: {}".format(len(x_eq_y_and_is_timeout_keys)))
 
-    # print(x_scatter_points)
-    # print(y_scatter_points)
-    # print(len(x_scatter_points),len(y_scatter_points))
-    x_time_mean = np.mean(x_scatter_points, 0)
-    y_time_mean = np.mean(y_scatter_points, 0)
-    print(x_time_mean, y_time_mean, y_time_mean/x_time_mean)
-    x_a = 0
-    y_a = 0
-    cnt = 0
-    for i,v in enumerate(x_scatter_points):
-        x_v = x_scatter_points[i]
-        y_v = y_scatter_points[i]
-        if x_v>=60 or y_v>=60:
-            continue
-        x_a += x_v
-        y_a += y_v
-        cnt += 1
-    # xx_a = np.power(x_a, len(x_scatter_points))
-    # yy_a = np.power(y_a, len(y_scatter_points))
-    x_avg = x_a/cnt
-    y_avg = y_a/cnt
-    speed_up = round(y_avg/x_avg, 2)
-    print(x_avg, y_avg, speed_up)
+    # Include every plotted pair, even when the confidence intervals overlap.
+    cnt = len(x_scatter_points)
+    assert cnt == len(y_scatter_points)
+    assert cnt == sum(map(len, (bounds_incomparable_keys, x_gt_y_keys, x_lt_y_keys, x_eq_y_keys)))
+    speed_up = geometric_speedup(x_scatter_points, y_scatter_points)
+    print("Both={} geometric_mean_speedup={:.17g}".format(cnt, speed_up))
 
     # Now plot
-    extend = 5
-    tickFreq = 5
-    if pargs.max_exec_time == 60:
-        extend = 5  # modify yangxu
-        tickFreq = 5  # modify yangxu
-    elif pargs.max_exec_time == 600:
-        extend = 50 # modify yangxu
-        tickFreq = 50 # modify yangxu
+    # Recorded non-timeout wall times can exceed the nominal timeout.
+    # Keep all means visible and use identical limits on both axes.
+    axis_max = max(pargs.max_exec_time, max(x_scatter_points), max(y_scatter_points))
+    axis_max *= 1.25  # Allow marker space on the logarithmic part of the axes.
     assert len(x_scatter_points) == len(y_scatter_points)
     fig, ax = plt.subplots(figsize=(4, 3))
     # fig, ax = plt.subplots()
@@ -369,27 +345,18 @@ def main(args):
     ax.set_xlabel(xlabel, fontsize=pargs.label_font_size)
     ax.set_ylabel(ylabel, fontsize=pargs.label_font_size)
 
-    ax.set_xlim(0,pargs.max_exec_time + extend)
-    ax.set_ylim(0,pargs.max_exec_time + extend)
-    # +1 is just so the pargs.max_exec_time is included because range()'s end is not inclusive
-    ax.set_xticks(range(0, int(pargs.max_exec_time) + 1, tickFreq))
-    ax.set_yticks(range(0, int(pargs.max_exec_time) + 1, tickFreq))
-
-    ax.set_yscale('symlog', linthreshy=0.1, linscaley=1)
-    ax.set_xscale('symlog', linthreshx=0.1, linscalex=1)
-    AxisLocator = LogLocator(base=10, subs=np.arange(1.0, 10.0))
-
-    ax.yaxis.set_minor_locator(AxisLocator)
-    ax.yaxis.set_tick_params(which='minor', length=2, labelsize=pargs.tick_font_size)
-    ax.yaxis.set_tick_params(which='major', length=3, labelsize=pargs.tick_font_size)
-    assert pargs.max_exec_time > 0.0
-    ax.set_ybound(lower=0.0, upper=pargs.max_exec_time)
-
-    ax.xaxis.set_minor_locator(AxisLocator)
-    ax.xaxis.set_tick_params(which='minor', length=2, labelsize=pargs.tick_font_size)
-    ax.xaxis.set_tick_params(which='major', length=3, labelsize=pargs.tick_font_size)
-    assert pargs.max_exec_time > 0.0
-    ax.set_xbound(lower=0.0, upper=pargs.max_exec_time)
+    try:
+        ax.set_xscale('symlog', linthresh=0.1, linscale=1)
+        ax.set_yscale('symlog', linthresh=0.1, linscale=1)
+    except TypeError:  # Older Matplotlib releases use axis-specific keywords.
+        ax.set_xscale('symlog', linthreshx=0.1, linscalex=1)
+        ax.set_yscale('symlog', linthreshy=0.1, linscaley=1)
+    ax.set_xlim(0, axis_max)
+    ax.set_ylim(0, axis_max)
+    for axis in (ax.xaxis, ax.yaxis):
+        axis.set_minor_locator(LogLocator(base=10, subs=np.arange(2.0, 10.0)))
+    ax.tick_params(axis='both', which='minor', length=2, labelsize=pargs.tick_font_size)
+    ax.tick_params(axis='both', which='major', length=3, labelsize=pargs.tick_font_size)
 
     # Construct title keyword args
     if pargs.title_switch:
@@ -402,18 +369,10 @@ def main(args):
             'num_keys': len(key_to_results_infos.keys()),
             'timeout': int(pargs.max_exec_time)
         }
-        from matplotlib.font_manager import FontProperties
-        import matplotlib as mpl
-        mpl.rcParams['pdf.fonttype'] = 3
-        mpl.rcParams['ps.fonttype'] = 3
-        # mpl.rcParams['pdf.use14corefonts'] = False
-        font_path = "/home/aaa/SIMSUN.ttf"
-        cn_font = FontProperties(fname=font_path)
-        ax.set_title(pargs.title.format(**title_kwargs), fontsize=pargs.title_font_size, fontproperties = cn_font)
-        # ax.set_title(pargs.title.format(**title_kwargs), fontsize=pargs.title_font_size)
+        ax.set_title(pargs.title.format(**title_kwargs), fontsize=pargs.title_font_size)
 
     # Identity line
-    ax.plot([ 0 , pargs.max_exec_time + extend], [0, pargs.max_exec_time + extend], linewidth=1.0, color='black', )
+    ax.plot([0, axis_max], [0, axis_max], linewidth=1.0, color='black')
 
     if pargs.annotate:
         if pargs.annotate_use_legacy_values:
@@ -425,10 +384,26 @@ def main(args):
             x_lt_value_to_display = len(x_lt_y_keys)
             x_gt_value_to_display = len(x_gt_y_keys)
 
-        # 添加左上中间的注释
+        # Keep counts on the correct side of the diagonal, away from markers.
+        points = np.column_stack((x_scatter_points, y_scatter_points))
+        xy = ax.transAxes.inverted().transform(ax.transData.transform(points))
+
+        def label_position(count, upper):
+            w = (0.33 * len(str(count)) * pargs.annotate_size + 4) / (ax.bbox.width * 72 / fig.dpi)
+            h = (0.48 * pargs.annotate_size + 4) / (ax.bbox.height * 72 / fig.dpi)
+            candidates = []
+            for u in np.arange(0.25, 0.56, 0.05):
+                for v in np.arange(0.55, 0.86, 0.05):
+                    if v - u < w + h:
+                        continue
+                    x, y = (u, v) if upper else (v, u)
+                    hits = np.count_nonzero((abs(xy[:, 0]-x) < w) & (abs(xy[:, 1]-y) < h))
+                    candidates.append((hits, (u-0.4)**2 + (v-0.65)**2, x, y))
+            return min(candidates)[2:] if candidates else ((0.35, 0.65) if upper else (0.65, 0.35))
+
         ax.annotate(
             '{}'.format(x_lt_value_to_display),
-            xy=(0.4, 0.6),  # 相对位置，左上
+            xy=label_position(x_lt_value_to_display, True),
             xycoords='axes fraction',  # 使用相对坐标 (axes fraction)
             ha='center', va='center',
             fontsize=pargs.annotate_size, color='black'
@@ -437,7 +412,7 @@ def main(args):
         # 添加右下中间的注释
         ax.annotate(
             '{}'.format(x_gt_value_to_display),
-            xy=(0.6, 0.4),  # 相对位置，右下
+            xy=label_position(x_gt_value_to_display, False),
             xycoords='axes fraction',  # 使用相对坐标 (axes fraction)
             ha='center', va='center',
             fontsize=pargs.annotate_size, color='black'
@@ -494,8 +469,8 @@ def main(args):
         plt.show()
     else:
         # For command line usage
-        fig.show()
-        fig.savefig(pargs.output, format='pdf', bbox_inches='tight', pad_inches=0.01, dpi=30)
+        fig.savefig(pargs.output, format='pdf', bbox_inches='tight', pad_inches=0.05, dpi=30)
+        plt.close(fig)
     return 0
 
 if __name__ == '__main__':

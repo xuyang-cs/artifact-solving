@@ -76,7 +76,7 @@ for solverY in ${OTHER_NAMES[@]}; do
   #  --annotate-use-legacy-values \
     --title-switch \
 #    --annotate-timeout-point \
-    --output "result/${bset}/scatter_${solverXName}_${solverYName}_${timeout}_cn.pdf"
+    --output "result/${bset}/scatter_${solverXName}_${solverYName}_${timeout}.pdf"
   )
 
   TOOL_OPTS+=(--xlabel "${solverXName}")

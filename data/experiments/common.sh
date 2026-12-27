@@ -391,7 +391,7 @@ function get_solver_name() {
       echo "XSat"
     ;;
     stagesat)
-      echo "Stagesat"
+      echo "StageSAT"
     ;;
     gosat)
       echo "goSAT"
