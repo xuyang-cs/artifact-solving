@@ -46,7 +46,10 @@ def timing_bounds(ri, timeout):
         raise ValueError("Expected 10 event tags for {}".format(ri['benchmark']))
     # Match analysis.py: use one clock for the entire instance.
     times = ri.get('dsoes_wallclock_time')
-    if times is None or None in times:
+    if times is None or any(
+            t is None or not math.isfinite(t) or t < 0
+            for t in times
+    ):
         times = ri['wallclock_time']
     if len(times) != len(tags):
         raise ValueError("Mismatched run counts for {}".format(ri['benchmark']))

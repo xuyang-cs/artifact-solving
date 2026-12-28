@@ -97,7 +97,7 @@ def merge_aggregate_events(events):
     if sat_count * 2 >= len(events):
         return ('sat', True)
     elif unsat_but_expected_sat_count * 2 >= len(events):
-        return ('unsat_but_expected_sat_count', True)
+        return ('unsat_but_expected_sat', True)
     elif (timeout_count+soft_timeout_count) * 2 >= len(events):
         return ('timeout', True)
     else:
