@@ -47,7 +47,7 @@ if [ "${bset}" = "smtlib_qf_fp" ] || [ "${bset}" = "smtlib_qf_fp_600" ] || [ "${
     coral \
     xsat \
     gosat \
-#    stagesat \
+    stagesat \
     optsat \
     optsat_soeacov \
     optsat_soeadis \
@@ -60,7 +60,7 @@ if [ "${bset}" = "smtlib_qf_fp" ] || [ "${bset}" = "smtlib_qf_fp_600" ] || [ "${
 #    portfolio_bitwuzla_gosat \
 #    portfolio_bitwuzla_optsat
   )
-  TOOL_OPTS+=(--index-for-compute-sets 9)
+  TOOL_OPTS+=(--index-for-compute-sets 10)
 elif [ "${bset}" = "program_qf_fp" ] || [ "${bset}" = "program_qf_fp_600" ]; then
   SOLVER_NAMES=( \
     z3 \
