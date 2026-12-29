@@ -42,6 +42,8 @@ solvers-images/
 script/
 portfolio_bitwuzla_jfs_lf_fail_fast_smart_seeds/
 
+
+
 data/experiments/merged/program_qf_fp_nobitwise
 data/experiments/merged/program_qf_fp_600_nobitwise
 data/experiments/solver_configs/generic/model_validate
