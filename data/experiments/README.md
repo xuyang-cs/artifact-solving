@@ -23,6 +23,7 @@ docker pull dockerqsf/jfs-2019:ubuntu1804
 docker pull dockerqsf/xsat-2016:ubuntu1804
 docker pull dockerqsf/gosat-2017:ubuntu1804
 docker pull dockerqsf/optsat-2024:ubuntu1804
+dokcer pull dockerqsf/stagesat:v1
 ```
 
 2. Install the dependencies of smt-runner (see `../../smt-runner/README.md`).
@@ -38,7 +39,6 @@ results by running scripts in-order:
 - `4-annotate-with-tag.sh`
 - `5-annotate-with-fuzzing-throughput.sh`
 - `6-merge-results.sh`
-- `7-synthesize-portfolio.sh`
 
 ## Results
 
@@ -56,12 +56,7 @@ comparison to QSF. It takes a single argument which is the name of
 the benchmark suite (`smtlib_qf_fp`, `smtlib_qf_fp_600`, `program_qf_fp`, or `program_qf_fp_600`). This is used for
 tables 2, 3 and 4 in the paper.
 
-`solver_cmp_plot_quantile.sh` will generate a quantifle plot comparing the
-different solvers. It takes two arguments, the name of the the name of the benchmark
-suite (`smtlib_qf_fp`, `smtlib_qf_fp_600`, `program_qf_fp`, or `program_qf_fp_600`), then the timeout (`60` or `600`).  This is used to generate
-figure 3 in the paper.
-
 `solver_cmp_plot_scatter.sh` is used to compare the execution time of two
 solvers. It takes two arguments, the name of the the name of the benchmark
-suite (`smtlib_qf_fp`, `smtlib_qf_fp_600`, `program_qf_fp`, or `program_qf_fp_600`), then the timeout (`60` or `600`). This is used to generate figures 2 and 4 in the
+suite (`smtlib_qf_fp`, `smtlib_qf_fp_600`, `program_qf_fp`, or `program_qf_fp_600`), then the timeout (`60` or `600`). This is used to generate figures 7, 8, 9 and 10 in the
 paper.
