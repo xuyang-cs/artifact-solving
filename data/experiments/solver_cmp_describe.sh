@@ -36,19 +36,19 @@ TOOL_OPTS+=("$@")
 
 DIR_PREFIX="${MERGED_DIR}/${bset}"
 #echo ${bset}
-if [ "${bset}" = "smtlib_qf_fp" ] || [ "${bset}" = "smtlib_qf_fp_600" ] || [ "${bset}" = "test" ]; then
+if [ "${bset}" = "smtlib_qf_fp" ] || [ "${bset}" = "smtlib_qf_fp_600" ]; then
   SOLVER_NAMES=( \
     z3 \
     cvc5 \
     mathsat5 \
     bitwuzla \
     colibri \
-    jfs
+    jfs \
     coral \
     xsat \
     gosat \
     stagesat \
-    optsat \
+    optsat
     optsat_soeacov \
     optsat_soeadis \
     optsat_nsga2 \
@@ -61,7 +61,7 @@ if [ "${bset}" = "smtlib_qf_fp" ] || [ "${bset}" = "smtlib_qf_fp_600" ] || [ "${
 #    portfolio_bitwuzla_optsat
   )
   TOOL_OPTS+=(--index-for-compute-sets 10)
-elif [ "${bset}" = "program_qf_fp" ] || [ "${bset}" = "program_qf_fp_600" ]; then
+elif [ "${bset}" = "program_qf_fp" ] || [ "${bset}" = "program_qf_fp_600" ]  || [ "${bset}" = "bvfp_sat" ]; then
   SOLVER_NAMES=( \
     z3 \
     cvc5 \
@@ -71,12 +71,28 @@ elif [ "${bset}" = "program_qf_fp" ] || [ "${bset}" = "program_qf_fp_600" ]; the
     jfs \
     gosat \
     optsat \
-    optsat_soeacov \
-    optsat_soeadis \
-    optsat_nsga2 \
-    optsat_no_preprocess
+#    optsat_soeacov \
+#    optsat_soeadis \
+#    optsat_nsga2 \
+#    optsat_no_preprocess
   )
   TOOL_OPTS+=(--index-for-compute-sets 7)
+elif [ "${bset}" = "all_program_qf_fp" ] || [ "${bset}" = "all_program_qf_fp_600" ]; then
+  SOLVER_NAMES=( \
+#    z3 \
+#    cvc5 \
+#    mathsat5 \
+    bitwuzla \
+#    colibri \
+#    jfs \
+#    gosat \
+    optsat \
+#    optsat_soeacov \
+#    optsat_soeadis \
+#    optsat_nsga2 \
+#    optsat_no_preprocess
+  )
+  TOOL_OPTS+=(--index-for-compute-sets 1)
 fi
 
 SOLVER_FILES=()
